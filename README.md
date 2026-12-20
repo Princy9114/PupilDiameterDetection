@@ -27,6 +27,8 @@ A Windows webcam prototype that uses MediaPipe Face Landmarker to find iris land
 
 The MediaPipe task file is loaded relative to `run.py`, so keep it beside the script. The `.pkl` files are outputs from the notebook; the webcam script does not currently use them because it cannot produce the same valid input features used during training.
 
+`requirements.txt` contains the direct app and notebook dependencies, plus Matplotlib and Seaborn for notebook plots. It uses `opencv-contrib-python` because MediaPipe requires that OpenCV distribution; avoid installing both OpenCV wheel variants together.
+
 ## Setup
 
 Use Python 3.12 on Windows, create a virtual environment, and install the dependencies:
@@ -57,8 +59,11 @@ Allow camera access when prompted. Press **q** while the video window is focused
 ## Model and measurement limitations
 
 - The notebook loads `dataset.csv` from the current folder, with a fallback to `/kaggle/input/pupil-dataset/dataset.csv` on Kaggle. It normalizes capitalization in the `Alignment` and `light` columns before mapping categories.
-- The classifier labels are generated from thresholds on `Average` (`constricted` below 2.5, `dilated` above 4.5, otherwise `normal`). It trains on measured left/right pupil diameters plus absolute and relative asymmetry; it excludes random or unrelated context inputs. The notebook splits the original data before applying SMOTE to training data only. Rerun it to create updated model files and a held-out report.
+- Timestamp parsing requires `HH:MM:SS` and stops on invalid values rather than silently dropping rows. Mixed capitalization in `Alignment` previously caused rows to be discarded; the current notebook normalizes category values and retains all 2,137 rows in `dataset.csv`.
+- The classifier labels are generated from thresholds on `Average` (`constricted` below 2.5, `dilated` above 4.5, otherwise `normal`). It trains on measured left/right pupil diameters plus absolute and relative asymmetry, using a chronological holdout and SMOTE on training rows only. The saved classifier and label encoder were regenerated from the full dataset and include all three labels.
 - Because labels are defined from `Average`, model scores measure how well the classifier reproduces those thresholds; they do not establish an independent health or driver-state assessment.
+- **Dataset validation results:** with observations ordered by time, the first 80% were used for evaluation training and the last 20% for testing. Regression uses `Alignment` and `light` (not `time_sec`): MSE **0.1519**, RMSE **0.3897**, MAE **0.3097**, and R² **-0.1038**. The negative R² indicates weak regression performance on this later-period holdout.
+- The classifier's 428-row chronological test period contains 277 `dilated`, 151 `normal`, and **zero `constricted`** observations. Accuracy is **0.98**, macro F1 **0.65**, and weighted F1 **0.98**; this is not a complete three-class evaluation because the test period contains no `constricted` examples.
 - `run.py` does not display classification labels: its iris-center landmarks do not provide the separate measured pupil diameters required by the classifier. Earlier random placeholder inputs produced unreliable predictions, so live classification remains withheld until compatible measurements are available.
 - The displayed distance is in pixels and changes with camera distance, resolution, and face position. It is not a calibrated pupil-size measurement.
 - The current webcam measurement is the distance between iris centers, not the diameter of either pupil.
